@@ -480,7 +480,8 @@
     },
     "@quartz-community/github-flavored-markdown#build": {
       "dependsOn": [
-        "@quartz-community/types#build"
+        "@quartz-community/types#build",
+        "@quartz-community/utils#build"
       ],
       "outputs": [
         "dist/**",
@@ -490,7 +491,8 @@
     },
     "@quartz-community/github-flavored-markdown#typecheck": {
       "dependsOn": [
-        "@quartz-community/types#build"
+        "@quartz-community/types#build",
+        "@quartz-community/utils#build"
       ],
       "outputs": [],
       "cache": false
@@ -733,11 +735,11 @@
         "@quartz-community/og-image#build",
         "@quartz-community/ox-hugo#build",
         "@quartz-community/page-title#build",
-        "@quartz-community/quartz-fonts#build",
         "@quartz-community/reader-mode#build",
         "@quartz-community/recent-notes#build",
         "@quartz-community/roam#build",
         "@quartz-community/search#build",
+        "@quartz-community/short-permalinks#build",
         "@quartz-community/spacer#build",
         "@quartz-community/stacked-pages#build",
         "@quartz-community/syntax-highlighting#build",
@@ -786,11 +788,11 @@
         "@quartz-community/og-image#build",
         "@quartz-community/ox-hugo#build",
         "@quartz-community/page-title#build",
-        "@quartz-community/quartz-fonts#build",
         "@quartz-community/reader-mode#build",
         "@quartz-community/recent-notes#build",
         "@quartz-community/roam#build",
         "@quartz-community/search#build",
+        "@quartz-community/short-permalinks#build",
         "@quartz-community/spacer#build",
         "@quartz-community/stacked-pages#build",
         "@quartz-community/syntax-highlighting#build",
@@ -949,6 +951,25 @@
       "outputs": [],
       "cache": false
     },
+    "@quartz-community/short-permalinks#build": {
+      "dependsOn": [
+        "@quartz-community/types#build",
+        "@quartz-community/utils#build"
+      ],
+      "outputs": [
+        "dist/**",
+        "*.tsbuildinfo"
+      ],
+      "cache": false
+    },
+    "@quartz-community/short-permalinks#typecheck": {
+      "dependsOn": [
+        "@quartz-community/types#build",
+        "@quartz-community/utils#build"
+      ],
+      "outputs": [],
+      "cache": false
+    },
     "@quartz-community/spacer#build": {
       "dependsOn": [
         "@quartz-community/types#build"
@@ -1078,8 +1099,7 @@
     },
     "@quartz-community/unlisted-pages#build": {
       "dependsOn": [
-        "@quartz-community/types#build",
-        "@quartz-community/utils#build"
+        "@quartz-community/types#build"
       ],
       "outputs": [
         "dist/**",
@@ -1089,8 +1109,7 @@
     },
     "@quartz-community/unlisted-pages#typecheck": {
       "dependsOn": [
-        "@quartz-community/types#build",
-        "@quartz-community/utils#build"
+        "@quartz-community/types#build"
       ],
       "outputs": [],
       "cache": false
