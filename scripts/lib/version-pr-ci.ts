@@ -41,7 +41,11 @@ const PENDING_STEP = `      # The version PR's commits are pushed with GITHUB_TO
           PR: \${{ steps.changesets.outputs.pullRequestNumber }}
           RUN_URL: \${{ github.server_url }}/\${{ github.repository }}/actions/runs/\${{ github.run_id }}
         run: |
-          sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
+          # The PR head as git has it: right after changesets/action pushes, the API can still
+          # return the previous head, and the status and the check would go to that commit.
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.ref)
+          sha=$(git ls-remote origin "refs/heads/$ref" | cut -f1)
+          if [ -z "$sha" ]; then echo "::error::no $ref on origin"; exit 1; fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" \\
             -f state=pending -f context="${STATUS_CONTEXT}" \\
@@ -82,8 +86,15 @@ const VERSION_PR_JOBS = `
             -f description="$description" -f target_url="$RUN_URL"
 `;
 
+/** The first version of the pending step, which read the PR head from the API (see NEW_HEAD). */
+const OLD_HEAD = `          sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
+`;
+const NEW_HEAD = PENDING_STEP.slice(
+  PENDING_STEP.indexOf("          # The PR head as git has it"),
+).split('          echo "sha=$sha"')[0];
+
 export type PatchResult =
-  | { status: "patched"; text: string }
+  | { status: "patched"; text: string; upgrade?: boolean }
   | { status: "unchanged" }
   | { status: "manual"; reason: string };
 
@@ -127,7 +138,17 @@ export function patchCiWorkflow(text: string): PatchResult {
 
 /** Add the pending status, the ci.yml call on the version PR and the status report to release.yml. */
 export function patchReleaseWorkflow(text: string): PatchResult {
-  if (text.includes("version-pr-ci:")) return { status: "unchanged" };
+  if (text.includes("version-pr-ci:")) {
+    // set up by the first version: take the pushed commit from git, not the API (NEW_HEAD)
+    if (text.includes(OLD_HEAD)) {
+      return {
+        status: "patched",
+        text: text.replace(OLD_HEAD, NEW_HEAD),
+        upgrade: true,
+      };
+    }
+    return { status: "unchanged" };
+  }
   const changesetsStep =
     /^( {6}- name: [^\n]*\n)( {8}uses: changesets\/action@[^\s]+\n)/m;
   const match = changesetsStep.exec(text);
