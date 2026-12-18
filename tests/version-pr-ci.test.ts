@@ -110,6 +110,20 @@ describe("patchReleaseWorkflow", () => {
     });
   });
 
+  it("upgrades the first version's pending step to take the pushed commit from git", () => {
+    const current = fixture("release-oidc.expected.yml");
+    const firstVersion = current.replace(
+      /          # The PR head as git has it[\s\S]*?exit 1; fi\n/,
+      '          sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)\n',
+    );
+    expect(firstVersion).not.toBe(current);
+    expect(patchReleaseWorkflow(firstVersion)).toEqual({
+      status: "patched",
+      text: current,
+      upgrade: true,
+    });
+  });
+
   it("refuses when the changesets step isn't last", () => {
     const source = fixture("release-token.yml") + "      - run: echo after\n";
     expect(patchReleaseWorkflow(source).status).toBe("manual");
