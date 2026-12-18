@@ -1,0 +1,16 @@
+# quartz-community/graph#46: the reporter's graph options (tag-page is on by default).
+extends: default
+configuration:
+  pageTitle: "Repro: graph-46-cdn-labels-webgl-tags"
+  baseUrl: localhost
+plugins:
+  graph:
+    enabled: true
+    options:
+      localGraph:
+        depth: 1
+        showTags: false
+        opacityScale: 3
+      globalGraph:
+        depth: -1
+        showTags: false
