@@ -2,7 +2,7 @@
 title: "Folder page drops the table of contents of its index.md"
 issue: "quartz-community/table-of-contents#20"
 plugins: [table-of-contents, folder-page]
-status: reproduced # open | reproduced | fixed | wontfix
+status: fixed # open | reproduced | fixed | wontfix
 ---
 
 # Repro for quartz-community/table-of-contents#20
@@ -45,3 +45,5 @@ The right sidebar of `/folder/` is empty.
   `reproduced` so `just e2e` stays green meanwhile).
 
 Tag pages: `tags/<tag>/index.md` gives a tag's page its text (tag-page), and the same layout cleared its right sidebar. With the core fix, the table of contents also needs tag-page to pass the note's `toc` to the page (quartz-community/tag-page branch `dev-mode/tag-note-toc`); without it the tag page's right sidebar stays empty. With both, all six tests pass (`DEV_MODE_QUARTZ_DIR=<core worktree>` and that worktree's tag-page built from the branch).
+
+Fixed by jackyzha0/quartz#2805 (on v5) and quartz-community/tag-page#23.
