@@ -188,6 +188,8 @@ export interface PrepareSiteOptions {
   /** Override the base path (built-dir targets need this if not at root). */
   basePath?: string;
   verbose?: boolean;
+  /** Extra `quartz build` arguments, e.g. `["--offline"]`. */
+  extraArgs?: string[];
 }
 
 /**
@@ -228,6 +230,7 @@ export async function prepareSite(
     contentDir: target.contentDir!,
     outDir,
     verbose: options.verbose,
+    extraArgs: options.extraArgs,
   });
   if (!build.ok) {
     const tail = build.log.split("\n").slice(-40).join("\n");
