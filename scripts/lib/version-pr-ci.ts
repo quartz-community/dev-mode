@@ -30,7 +30,94 @@ const RELEASE_PERMISSIONS = `      # Only for the pending commit status on the v
       pr-sha: \${{ steps.version-pr.outputs.sha }}
 `;
 
-const PENDING_STEP = `      # The version PR's commits are pushed with GITHUB_TOKEN, which triggers no workflows, so
+/**
+ * Retries a command (a network call) up to 5 times, with a growing pause, in the steps below. Its
+ * messages go to stderr: `ref=$(retry gh api …)` keeps only the command's output.
+ */
+export const RETRY = `          retry() {
+            for i in 1 2 3 4 5; do
+              "$@" && return 0
+              [ "$i" -lt 5 ] || return 1
+              echo "$1 failed (attempt $i), retrying" >&2
+              sleep $((i * 5))
+            done
+          }
+`;
+
+export const PENDING_STEP = `      # The version PR's commits are pushed with GITHUB_TOKEN, which triggers no workflows, so
+      # the lockfile \`version-packages\` rewrote would never be checked. Pin the PR head and mark
+      # it pending; the version-pr-ci job below runs ci.yml on it and reports the result.
+      - name: Mark version PR head as pending
+        id: version-pr
+        if: steps.changesets.outputs.pullRequestNumber != ''
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          PR: \${{ steps.changesets.outputs.pullRequestNumber }}
+          RUN_URL: \${{ github.server_url }}/\${{ github.repository }}/actions/runs/\${{ github.run_id }}
+        run: |
+${RETRY}          # The PR head as git has it: right after changesets/action pushes, the API can still
+          # return the previous head, and the status and the check would go to that commit.
+          ref=$(retry gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.ref)
+          # git ls-remote --exit-code: 2 = the branch isn't there; anything else is retried
+          for i in 1 2 3 4 5; do
+            code=0
+            out=$(git ls-remote --exit-code origin "refs/heads/$ref") || code=$?
+            [ "$code" -eq 0 ] && break
+            if [ "$code" -eq 2 ]; then echo "::error::$ref is not on origin"; exit 1; fi
+            if [ "$i" -eq 5 ]; then echo "::error::git ls-remote failed (exit $code)"; exit 1; fi
+            echo "::warning::git ls-remote failed (exit $code, attempt $i), retrying"
+            sleep $((i * 5))
+          done
+          sha=$(printf '%s\\n' "$out" | cut -f1)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          retry gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" \\
+            -f state=pending -f context="${STATUS_CONTEXT}" \\
+            -f description="Running ci.yml on the version PR" -f target_url="$RUN_URL"
+`;
+
+export const VERSION_PR_JOBS = `
+  version-pr-ci:
+    needs: release
+    if: needs.release.outputs.pr-sha != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: \${{ needs.release.outputs.pr-sha }}
+
+  version-pr-status:
+    needs: [release, version-pr-ci]
+    if: always() && needs.release.outputs.pr-sha != ''
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Report CI result on the version PR
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          SHA: \${{ needs.release.outputs.pr-sha }}
+          RESULT: \${{ needs.version-pr-ci.result }}
+          RUN_URL: \${{ github.server_url }}/\${{ github.repository }}/actions/runs/\${{ github.run_id }}
+        run: |
+${RETRY}          case "$RESULT" in
+            success) state=success; description="ci.yml passed on the version PR" ;;
+            cancelled) state=error; description="ci.yml was cancelled" ;;
+            *) state=failure; description="ci.yml failed on the version PR ($RESULT)" ;;
+          esac
+          retry gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" \\
+            -f state="$state" -f context="${STATUS_CONTEXT}" \\
+            -f description="$description" -f target_url="$RUN_URL"
+`;
+
+/**
+ * What earlier versions wrote into release.yml, exactly, so that a repo set up by one gets the
+ * current steps (patchReleaseWorkflow):
+ * - v1 read the PR head from the API, which can still return the previous head right after
+ *   changesets/action pushed (the status and the check went to that commit);
+ * - v2 read it from git, but a network error in git ls-remote or gh api failed the release job,
+ *   and one in the final status left the version PR pending.
+ */
+export const PENDING_STEP_V2 = `      # The version PR's commits are pushed with GITHUB_TOKEN, which triggers no workflows, so
       # the lockfile \`version-packages\` rewrote would never be checked. Pin the PR head and mark
       # it pending; the version-pr-ci job below runs ci.yml on it and reports the result.
       - name: Mark version PR head as pending
@@ -51,8 +138,14 @@ const PENDING_STEP = `      # The version PR's commits are pushed with GITHUB_TO
             -f state=pending -f context="${STATUS_CONTEXT}" \\
             -f description="Running ci.yml on the version PR" -f target_url="$RUN_URL"
 `;
-
-const VERSION_PR_JOBS = `
+export const PENDING_STEP_V1 = PENDING_STEP_V2.replace(
+  PENDING_STEP_V2.slice(
+    PENDING_STEP_V2.indexOf("          # The PR head as git has it"),
+    PENDING_STEP_V2.indexOf('          echo "sha=$sha"'),
+  ),
+  `          sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)\n`,
+);
+export const VERSION_PR_JOBS_V1 = `
   version-pr-ci:
     needs: release
     if: needs.release.outputs.pr-sha != ''
@@ -85,13 +178,11 @@ const VERSION_PR_JOBS = `
             -f state="$state" -f context="${STATUS_CONTEXT}" \\
             -f description="$description" -f target_url="$RUN_URL"
 `;
-
-/** The first version of the pending step, which read the PR head from the API (see NEW_HEAD). */
-const OLD_HEAD = `          sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
-`;
-const NEW_HEAD = PENDING_STEP.slice(
-  PENDING_STEP.indexOf("          # The PR head as git has it"),
-).split('          echo "sha=$sha"')[0];
+const PREVIOUS: [string, string][] = [
+  [PENDING_STEP_V1, PENDING_STEP],
+  [PENDING_STEP_V2, PENDING_STEP],
+  [VERSION_PR_JOBS_V1, VERSION_PR_JOBS],
+];
 
 export type PatchResult =
   | { status: "patched"; text: string; upgrade?: boolean }
@@ -139,15 +230,13 @@ export function patchCiWorkflow(text: string): PatchResult {
 /** Add the pending status, the ci.yml call on the version PR and the status report to release.yml. */
 export function patchReleaseWorkflow(text: string): PatchResult {
   if (text.includes("version-pr-ci:")) {
-    // set up by the first version: take the pushed commit from git, not the API (NEW_HEAD)
-    if (text.includes(OLD_HEAD)) {
-      return {
-        status: "patched",
-        text: text.replace(OLD_HEAD, NEW_HEAD),
-        upgrade: true,
-      };
-    }
-    return { status: "unchanged" };
+    // set up by an earlier version: replace its steps with the current ones (PREVIOUS)
+    let next = text;
+    for (const [previous, current] of PREVIOUS)
+      next = next.replace(previous, current);
+    return next === text
+      ? { status: "unchanged" }
+      : { status: "patched", text: next, upgrade: true };
   }
   const changesetsStep =
     /^( {6}- name: [^\n]*\n)( {8}uses: changesets\/action@[^\s]+\n)/m;
