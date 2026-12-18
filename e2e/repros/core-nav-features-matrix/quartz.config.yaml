@@ -1,0 +1,7 @@
+# The spec builds this repro once per combination of enableSPA, enablePopovers and prefetch (and
+# once with --offline), each with an overlay that extends this one.
+extends: default
+configuration:
+  pageTitle: "Repro: core-nav-features-matrix"
+  baseUrl: localhost
+disable: [explorer, graph]
