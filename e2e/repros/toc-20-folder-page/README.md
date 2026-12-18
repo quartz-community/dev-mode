@@ -43,3 +43,5 @@ The right sidebar of `/folder/` is empty.
 - Verify against the worktree: `DEV_MODE_QUARTZ_DIR=.dev/wt/quartz-toc20 just repro-check toc-20-folder-page`
   (fails against `repos/quartz` until the fix lands on v5; set `status: fixed` then — kept
   `reproduced` so `just e2e` stays green meanwhile).
+
+Tag pages: `tags/<tag>/index.md` gives a tag's page its text (tag-page), and the same layout cleared its right sidebar. With the core fix, the table of contents also needs tag-page to pass the note's `toc` to the page (quartz-community/tag-page branch `dev-mode/tag-note-toc`); without it the tag page's right sidebar stays empty. With both, all six tests pass (`DEV_MODE_QUARTZ_DIR=<core worktree>` and that worktree's tag-page built from the branch).

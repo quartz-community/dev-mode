@@ -46,6 +46,22 @@ test.describe("Repro for quartz-community/table-of-contents#20", () => {
     );
   });
 
+  // the same layout cleared the right sidebar on tag pages: tags/<tag>/index.md gives a tag's
+  // page its text (tag-page), and its table of contents was dropped with the sidebar
+  test("tags/<tag>/index.md shows its table of contents on the tag page", async ({
+    page,
+    site,
+    pageProblems,
+  }) => {
+    await page.goto(site.url("tags/topic"));
+    // it is the tag page: the listing of the tagged notes is there
+    await expect(page.locator(".page-listing")).toContainText("A Note");
+    const toc = page.locator(".right.sidebar .toc");
+    await expect(toc).toBeVisible();
+    await expect(toc.locator(".toc-content a")).toHaveText(headings);
+    expect(pageProblems.all()).toEqual([]);
+  });
+
   test("control: a generated folder page (no index.md) has no table of contents", async ({
     page,
     site,
