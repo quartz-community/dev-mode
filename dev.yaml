@@ -45,6 +45,7 @@ plugins:
   - name: canvas-page
   - name: content-index
   - name: alias-redirects
+  - name: short-permalinks
   - name: og-image
   - name: cname
   - name: favicon
