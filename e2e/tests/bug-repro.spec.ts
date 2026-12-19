@@ -154,11 +154,13 @@ test.describe("Bug Reproductions", () => {
         "saved-theme",
         "dark",
       );
-      // The theme change redraws the graph: a new canvas, no labels yet.
-      await expect.poll(() => graphLabelFills(page)).toEqual([]);
-      const dark = await labelFills();
-      expect(dark.size).toBe(1);
-      expect([...dark][0]).not.toBe([...light][0]);
+      // The theme change recolours the graph in place (graph#45): the same labels, new fill.
+      await expect
+        .poll(async () => {
+          const fills = new Set(await graphLabelFills(page));
+          return fills.size === 1 && !fills.has([...light][0]!);
+        })
+        .toBe(true);
     });
   });
 
