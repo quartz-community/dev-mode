@@ -1,0 +1,14 @@
+extends: default
+configuration:
+  pageTitle: "Repro: encrypted-password-not-published"
+  baseUrl: localhost
+plugins:
+  encrypted-pages:
+    enabled: true
+    options:
+      # fast key derivation for the test
+      iterations: 1000
+  note-properties:
+    options:
+      # shows every frontmatter field, the password included
+      includeAll: true

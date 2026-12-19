@@ -1,0 +1,4 @@
+extends: default
+configuration:
+  pageTitle: "Repro: core-nested-popovers"
+  baseUrl: localhost

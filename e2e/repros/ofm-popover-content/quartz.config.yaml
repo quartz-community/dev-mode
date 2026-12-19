@@ -1,0 +1,13 @@
+# Overlay on top of a base config — keep it to what the repro needs.
+# See scripts/lib/sandbox.ts (ConfigOverlay) for all keys.
+extends: default
+configuration:
+  pageTitle: "Repro: ofm-popover-content"
+  baseUrl: localhost
+plugins:
+  obsidian-flavored-markdown:
+    enabled: true
+    options:
+      enableCheckbox: true
+      foldHeadings: true
+      foldLists: true

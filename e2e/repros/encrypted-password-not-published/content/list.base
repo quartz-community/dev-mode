@@ -1,0 +1,6 @@
+views:
+  - type: table
+    name: All
+    order:
+      - file.name
+      - password
