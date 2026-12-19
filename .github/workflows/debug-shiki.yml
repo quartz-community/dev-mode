@@ -1,0 +1,43 @@
+# TEMPORARY (dev-mode#35): why syntax-highlighting's Shiki test fails in CI. Removed before merge.
+name: Debug Shiki
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store/v3
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
+      - run: pnpm install --ignore-workspace
+      - run: pnpm run dev-setup --preset full
+      - name: Use the debug branch of syntax-highlighting
+        run: |
+          git -C repos/syntax-highlighting fetch origin dev-mode/debug-shiki
+          git -C repos/syntax-highlighting checkout FETCH_HEAD
+      - name: Installed Shiki versions
+        run: ls node_modules/.pnpm | grep -E '^(shiki|@shikijs|rehype-pretty-code)' || true
+      - name: syntax-highlighting tests alone
+        continue-on-error: true
+        working-directory: repos/syntax-highlighting
+        run: pnpm test 2>&1 | tee ../../alone.log
+      - name: All tests through turbo, as validate runs them
+        continue-on-error: true
+        run: pnpm turbo run test --only --continue=always --filter='!@quartz-themes/core' > turbo.log 2>&1
+      - name: Shiki debug output
+        if: always()
+        run: |
+          echo "== alone"; grep -E "DEBUG-SHIKI|Tests |×" alone.log || true
+          echo "== turbo"; grep -E "DEBUG-SHIKI|syntax-highlighting:test.*(Tests |×)" turbo.log || true
+          grep -E "Failed:|Tasks:" turbo.log || true
