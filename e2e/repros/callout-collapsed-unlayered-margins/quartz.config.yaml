@@ -1,0 +1,5 @@
+# Overlay on top of a base config — keep it to what the repro needs.
+extends: default
+configuration:
+  pageTitle: "Repro: callout-collapsed-unlayered-margins"
+  baseUrl: localhost
