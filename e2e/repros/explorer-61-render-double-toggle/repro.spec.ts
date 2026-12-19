@@ -25,8 +25,12 @@ const notesExplorer = (page: Page) =>
 
 /** Wait until both explorers have rendered their tree. */
 async function treesRendered(page: Page) {
-  await expect(mainExplorer(page).locator(".explorer-ul li.nav-folder")).not.toHaveCount(0);
-  await expect(page.locator("div.explorer .explorer-ul [data-stale]")).toHaveCount(0);
+  await expect(
+    mainExplorer(page).locator(".explorer-ul li.nav-folder"),
+  ).not.toHaveCount(0);
+  await expect(
+    page.locator("div.explorer .explorer-ul [data-stale]"),
+  ).toHaveCount(0);
 }
 
 /**
@@ -36,10 +40,13 @@ async function treesRendered(page: Page) {
 async function rerender(page: Page, times = 1) {
   await treesRendered(page);
   await page.evaluate((n) => {
-    for (const li of document.querySelectorAll("div.explorer .explorer-ul > li.tree-item")) {
+    for (const li of document.querySelectorAll(
+      "div.explorer .explorer-ul > li.tree-item",
+    )) {
       (li as HTMLElement).dataset.stale = "";
     }
-    for (let i = 0; i < n; i++) document.dispatchEvent(new CustomEvent("render"));
+    for (let i = 0; i < n; i++)
+      document.dispatchEvent(new CustomEvent("render"));
   }, times);
   await treesRendered(page);
 }
@@ -47,7 +54,10 @@ async function rerender(page: Page, times = 1) {
 /** Count how often `.collapsed` flips on `explorer` while `action` runs. */
 async function collapsedFlips(explorer: Locator, action: () => Promise<void>) {
   await explorer.evaluate((el) => {
-    const w = window as unknown as { __flips: number; __obs?: MutationObserver };
+    const w = window as unknown as {
+      __flips: number;
+      __obs?: MutationObserver;
+    };
     w.__obs?.disconnect();
     w.__flips = 0;
     w.__obs = new MutationObserver((records) => {
@@ -65,7 +75,10 @@ async function collapsedFlips(explorer: Locator, action: () => Promise<void>) {
   await action();
   // MutationObserver callbacks are microtasks: they have run by the time evaluate returns
   return explorer.evaluate(() => {
-    const w = window as unknown as { __flips: number; __obs?: MutationObserver };
+    const w = window as unknown as {
+      __flips: number;
+      __obs?: MutationObserver;
+    };
     w.__obs?.disconnect();
     return w.__flips;
   });
@@ -74,7 +87,9 @@ async function collapsedFlips(explorer: Locator, action: () => Promise<void>) {
 const isCollapsed = (explorer: Locator) =>
   explorer.evaluate((el) => el.classList.contains("collapsed"));
 const noScroll = (page: Page) =>
-  page.evaluate(() => document.documentElement.classList.contains("mobile-no-scroll"));
+  page.evaluate(() =>
+    document.documentElement.classList.contains("mobile-no-scroll"),
+  );
 
 /** Click the desktop title toggle twice: collapse, then expand, one flip each. */
 async function desktopToggleWorks(explorer: Locator) {
@@ -101,7 +116,9 @@ async function mobileToggleWorks(page: Page) {
   expect(await noScroll(page)).toBe(true);
 
   // the drawer may cover the button: dispatch the click on the element itself
-  expect(await collapsedFlips(explorer, () => toggle.dispatchEvent("click"))).toBe(1);
+  expect(
+    await collapsedFlips(explorer, () => toggle.dispatchEvent("click")),
+  ).toBe(1);
   expect(await isCollapsed(explorer)).toBe(true);
   expect(await noScroll(page)).toBe(false);
 }
@@ -119,7 +136,9 @@ async function folderToggleWorks(explorer: Locator) {
   await expect(outer).not.toHaveClass(/\bopen\b/);
   await expect(row).toHaveClass(/is-collapsed/);
   // the row (outside the title) too
-  await row.locator(":scope > .folder-container").click({ position: { x: 200, y: 5 } });
+  await row
+    .locator(":scope > .folder-container")
+    .click({ position: { x: 200, y: 5 } });
   await expect(outer).toHaveClass(/\bopen\b/);
 }
 
@@ -127,7 +146,10 @@ test.describe("Repro for quartz-community/explorer#61", () => {
   test.describe("desktop", () => {
     test.use({ viewport: DESKTOP });
 
-    test("control: one click toggles the explorer once (no render)", async ({ page, site }) => {
+    test("control: one click toggles the explorer once (no render)", async ({
+      page,
+      site,
+    }) => {
       await page.goto(site.url("/"));
       await treesRendered(page);
       await desktopToggleWorks(mainExplorer(page));
@@ -156,7 +178,10 @@ test.describe("Repro for quartz-community/explorer#61", () => {
       await desktopToggleWorks(notesExplorer(page));
     });
 
-    test("after a render, folder clicks still toggle once", async ({ page, site }) => {
+    test("after a render, folder clicks still toggle once", async ({
+      page,
+      site,
+    }) => {
       await page.goto(site.url("/"));
       await rerender(page);
       await folderToggleWorks(mainExplorer(page));
@@ -193,9 +218,13 @@ test.describe("Repro for quartz-community/explorer#61", () => {
       const notes = mainExplorer(page).locator(".explorer-ul > li.nav-folder", {
         has: page.locator(".folder-title", { hasText: "Notes" }),
       });
-      await expect(notes.locator(":scope > .folder-outer")).toHaveClass(/\bopen\b/);
+      await expect(notes.locator(":scope > .folder-outer")).toHaveClass(
+        /\bopen\b/,
+      );
       await notes.locator(":scope > .folder-container .folder-icon").click();
-      await expect(notes.locator(":scope > .folder-outer")).not.toHaveClass(/\bopen\b/);
+      await expect(notes.locator(":scope > .folder-outer")).not.toHaveClass(
+        /\bopen\b/,
+      );
       expect(pageProblems.all()).toEqual([]);
     });
 
