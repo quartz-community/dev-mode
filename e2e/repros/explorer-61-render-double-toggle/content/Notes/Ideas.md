@@ -1,0 +1,5 @@
+---
+title: Ideas
+---
+
+Another note.

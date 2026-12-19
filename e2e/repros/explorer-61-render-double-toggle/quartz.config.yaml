@@ -1,0 +1,22 @@
+# Explorer with folder collapse behaviour, plus a second (desktop-only) explorer so the
+# per-explorer listener bookkeeping of a fix is exercised with more than one explorer.
+extends: default
+configuration:
+  pageTitle: "Repro: explorer-61-render-double-toggle"
+  baseUrl: localhost
+plugins:
+  explorer:
+    enabled: true
+    options:
+      folderClickBehavior: collapse
+  explorer-notes:
+    source: "@quartz-community/explorer"
+    enabled: true
+    options:
+      title: Notes
+      rootFolder: Notes
+      folderClickBehavior: collapse
+    layout:
+      position: left
+      priority: 55
+      display: desktop-only
