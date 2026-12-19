@@ -2,7 +2,7 @@
 title: "Repro for jackyzha0/quartz#2779"
 issue: "jackyzha0/quartz#2779"
 plugins: []
-status: reproduced # open | reproduced | fixed | wontfix
+status: fixed # open | reproduced | fixed | wontfix
 ---
 
 # Repro for jackyzha0/quartz#2779
@@ -24,6 +24,6 @@ Per combination: `nav` always; `prenav` only with SPA; `popover` (once per previ
 
 ## Notes
 
-On v5 without jackyzha0/quartz#2779, the 6 combinations with popovers on fail (no `popover` event); the other 7 pass. With #2779 (and its offline capability fix) all 13 pass: `DEV_MODE_QUARTZ_DIR=<worktree of the PR> just repro-check core-nav-features-matrix`. Set `status: fixed` once #2779 is on v5.
+On v5 without jackyzha0/quartz#2779, the 6 combinations with popovers on fail (no `popover` event); the other 7 pass. With #2779 (and its offline capability fix) all 13 pass: `DEV_MODE_QUARTZ_DIR=<worktree of the PR> just repro-check core-nav-features-matrix`. Fixed: jackyzha0/quartz#2779 is on v5.
 
 The spec builds each variant itself (`prepareSite` with a config overlay, `extraArgs: ["--offline"]` for the offline one) instead of one repro folder per combination.
