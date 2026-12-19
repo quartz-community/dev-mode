@@ -1,0 +1,55 @@
+# TEMPORARY: check quartz-community/syntax-highlighting#24 (no tokenize time limit with
+# explanations) under the load that made the Shiki test fail (5 of 6 runs before). Steps mirror validate.yml up to Test.
+# This PR is a draft and is closed without merging.
+name: Debug Shiki fix
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        attempt: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store/v3
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
+      - run: pnpm install --ignore-workspace
+      - run: pnpm run dev-setup --preset full
+      - name: Use the fix branch of syntax-highlighting
+        run: |
+          git -C repos/syntax-highlighting fetch origin dev-mode/explanation-time-limit
+          git -C repos/syntax-highlighting checkout FETCH_HEAD
+      - run: pnpm turbo run build
+      - run: pnpm turbo run typecheck --only --continue=always
+        continue-on-error: true
+      - name: Test (as validate)
+        continue-on-error: true
+        run: pnpm turbo run test --only --continue=always --filter='!@quartz-themes/core' > test.log 2>&1
+      - name: syntax-highlighting result and warnings
+        if: always()
+        run: |
+          echo "== syntax-highlighting commit: $(git -C repos/syntax-highlighting log --oneline -1)"
+          echo "== shiki versions: $(ls node_modules/.pnpm | grep -E '^(shiki|@shikijs\+(core|langs|engine-oniguruma))@' | tr '\n' ' ')"
+          echo "== syntax-highlighting test output:"
+          awk '/syntax-highlighting:test/' test.log | sed 's/\x1b\[[0-9;]*m//g' | grep -vE "^\S+ +✓" | tail -60
+          echo "== warnings:"; grep -a "\[syntax-highlighting\]" test.log || echo none
+          echo "== failed tasks:"; grep -aE "Failed:|Tasks:" test.log || true
+          echo "== load during tests (uptime at end):"; uptime
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-log-${{ matrix.attempt }}
+          path: test.log
