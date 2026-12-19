@@ -17,11 +17,11 @@ check-env:
 
 # Clone repos and set up workspace (preset: minimal, content-pipeline, ui, full)
 setup preset="full": check-env
-    pnpm run dev-setup -- --preset {{preset}}
+    pnpm run dev-setup --preset {{preset}}
 
 # Clone repos (dry run — show what would happen)
 setup-dry preset="full":
-    pnpm run dev-setup -- --preset {{preset}} --dry-run
+    pnpm run dev-setup --preset {{preset}} --dry-run
 
 # Add a single plugin to the workspace
 add-plugin name:
@@ -292,7 +292,7 @@ migrate-npm:
 
 # Migrate plugin repos to npm publishing (dry run)
 migrate-npm-dry:
-    pnpm migrate-to-npm -- --dry-run
+    pnpm migrate-to-npm --dry-run
 
 # Plan the coordinated @quartz-community/* 1.0 migration (writes nothing)
 migrate-v1-plan:
