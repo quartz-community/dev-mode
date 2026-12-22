@@ -617,6 +617,8 @@ export interface BuildSiteOptions {
   /** Stream Quartz output to stdout. */
   verbose?: boolean;
   timeoutMs?: number;
+  /** Extra `quartz build` arguments, e.g. `["--offline"]`. */
+  extraArgs?: string[];
 }
 
 export interface BuildSiteResult {
@@ -728,6 +730,7 @@ export async function buildSite(
             "public",
             // Quartz's own --verbose: plugin order, built-ins, layout report, per-file output
             ...(options.verbose ? ["--verbose"] : []),
+            ...(options.extraArgs ?? []),
           ],
           sandboxDir,
           timeoutMs,
