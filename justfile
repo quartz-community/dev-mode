@@ -86,7 +86,11 @@ test:
 
 # Run tests for a specific plugin
 test-plugin name:
-    pnpm turbo run test --filter=@quartz-community/{{name}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # the npm name, which isn't always @quartz-community/<dir> (fire-opal, quartz-fonts)
+    pkg=$(node -p "require('./repos/{{name}}/package.json').name" 2>/dev/null || echo "@quartz-community/{{name}}")
+    pnpm turbo run test --filter="$pkg"
 
 # Lint all packages
 lint:
