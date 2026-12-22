@@ -17,8 +17,8 @@ infrastructure:
     repo: quartz-community/rehype-obsidian
   - name: remark-obsidian
     repo: quartz-community/remark-obsidian
-  - name: opal
-    repo: quartz-community/opal
+  - name: fire-opal
+    repo: quartz-community/fire-opal
 
 themes:
   org: quartz-themes
