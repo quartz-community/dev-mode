@@ -26,7 +26,8 @@ function readPackage(pkg) {
       const isWorkspace =
         name === "@jackyzha0/quartz" ||
         name.startsWith("@quartz-community/") ||
-        name === "@quartz-themes/core";
+        name === "@quartz-themes/core" ||
+        name === "fire-opal";
       if (isWorkspace && typeof version === "string") {
         deps[name] = "workspace:*";
       }

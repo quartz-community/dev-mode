@@ -1025,7 +1025,7 @@
     },
     "@quartz-community/syntax-highlighting#build": {
       "dependsOn": [
-        "@quartz-community/opal#build",
+        "fire-opal#build",
         "@quartz-community/types#build"
       ],
       "outputs": [
@@ -1036,7 +1036,7 @@
     },
     "@quartz-community/syntax-highlighting#typecheck": {
       "dependsOn": [
-        "@quartz-community/opal#build",
+        "fire-opal#build",
         "@quartz-community/types#build"
       ],
       "outputs": [],

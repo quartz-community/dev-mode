@@ -40,6 +40,7 @@ overrides:
   "@quartz-community/remark-obsidian": "workspace:*"
   "@jackyzha0/quartz": "workspace:*"
   "@quartz-themes/core": "workspace:*"
+  "fire-opal": "workspace:*"
   "@types/flexsearch": "link:./empty-stub"
   "@types/lz-string": "link:./empty-stub"
   "prettier": "^3.8.1"
