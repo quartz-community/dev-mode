@@ -1,4 +1,5 @@
 import { test, expect } from "../../helpers/repro-fixture";
+import { spaNavigate } from "../../helpers/spa";
 
 // canvas-page#5: text nodes were rendered with bare micromark, so a ```mermaid fence stayed a code
 // block. They now go through the site's Markdown plugins (ofm: Pele, the 5.3 default renderer).
@@ -23,10 +24,7 @@ test.describe("quartz-community/canvas-page#5 mermaid in canvas text nodes", () 
     site,
   }) => {
     await page.goto(site.url("note"));
-    await page.evaluate(
-      (u) => (window as any).spaNavigate(new URL(u)),
-      site.url("board.canvas"),
-    );
+    await spaNavigate(page, site.url("board.canvas"));
     await expect(
       page
         .locator('.canvas-node-text[data-node-id="m"] div.mermaid svg')

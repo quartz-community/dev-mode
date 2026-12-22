@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../../helpers/repro-fixture";
+import { spaNavigate } from "../../helpers/spa";
 
 // quartz-community/obsidian-plugin-excalidraw#2: with `enableInteraction: false` the drawing could
 // still be panned and zoomed. "Interaction" in this plugin = the zoom-in/out/reset buttons, the
@@ -7,10 +8,7 @@ import { test, expect } from "../../helpers/repro-fixture";
 // drawing's <svg>. Since 1.2.0 the option applies to embedded drawings and popover previews; a
 // drawing page (`boards/one.excalidraw`) is the drawing and can always be panned and zoomed.
 
-async function spaTo(page: Page, url: string) {
-  await page.evaluate((u) => (window as any).spaNavigate(new URL(u)), url);
-  await page.waitForURL(url);
-}
+const spaTo = spaNavigate;
 
 /** Wheel + drag over the drawing; returns the svg's inline transform afterwards. */
 async function tryToMove(page: Page, drawing: Locator): Promise<string> {

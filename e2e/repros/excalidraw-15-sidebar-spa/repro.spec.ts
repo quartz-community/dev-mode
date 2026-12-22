@@ -1,12 +1,10 @@
 import { test, expect } from "../../helpers/repro-fixture";
+import { spaNavigate } from "../../helpers/spa";
 
 // obsidian-plugin-excalidraw#15: initSidebar() added a click listener on every "nav" but its
 // cleanup only removed the class. SPA navigation morphs the DOM and keeps the toggle button, so
 // after one navigation a click toggled twice (no visible change).
-async function spaTo(page: import("@playwright/test").Page, url: string) {
-  await page.evaluate((u) => (window as any).spaNavigate(new URL(u)), url);
-  await page.waitForURL(url);
-}
+const spaTo = spaNavigate;
 
 test.describe("quartz-community/obsidian-plugin-excalidraw#15 sidebar toggle after SPA nav", () => {
   // 1 and 3 navigations: an even number of stacked listeners cancels out (2 navigations = 3 listeners worked)
