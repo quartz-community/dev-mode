@@ -6,7 +6,11 @@
  *                                          touching working trees (git plumbing)
  *   just version-pr-ci --push [repo…]     also push those branches and open PRs (outward-facing)
  *   --dry-run                              only report what would change
- *   --force                                replace an existing local dev-mode/version-pr-ci branch
+ *   --force                                replace an existing local branch; with --push, push over the
+ *                                          remote one (leased) and update its open PR
+ *
+ * A repo set up by the first version, whose pending step read the PR head from the API (and could
+ * mark the previous version commit), gets an upgrade instead, on `dev-mode/version-pr-head`.
  *
  * Repos whose workflows don't have the expected shape are listed as "manual" and left alone.
  */
@@ -38,6 +42,21 @@ This makes \`ci.yml\` callable (\`workflow_call\`, checking out a given commit) 
 - a job reporting its result as that status.
 
 Publishing is unchanged. Once this has run on a version PR, \`${STATUS_CONTEXT}\` can be made a required check.`;
+
+/** For a repo set up by the first version, whose pending step read the PR head from the API. */
+const UPGRADE = {
+  branch: "dev-mode/version-pr-head",
+  message:
+    "ci: check the version PR's pushed commit, and retry the version PR steps' network calls",
+  body: `Two fixes to the steps that run \`ci.yml\` on the changesets version PR and report \`${STATUS_CONTEXT}\`:
+
+- **The pushed commit, not a stale PR head.** Right after changesets/action pushes the version PR, the GitHub API can still return the PR's previous head. \`Mark version PR head as pending\` read the head from the API, so \`ci.yml\` ran on the previous version commit and the green status landed there, while the current head had none (quartz-community/darkmode#11). The step now takes the PR's branch from the API and its commit from git (\`git ls-remote\`), which has the pushed commit at once.
+- **Retries.** A network error in any of the steps' calls failed the release job (quartz-community/graph: \`git ls-remote\` couldn't connect to github.com) or, in the final status, left the version PR pending. Each call (\`gh api\`, \`git ls-remote\`) is now retried up to 5 times with a growing pause; \`git ls-remote\` exit code 2 (the branch isn't there) fails at once.
+
+Publishing is unchanged.`,
+};
+const INSTALL = { branch: BRANCH, message: MESSAGE, body: PR_BODY };
+type Kind = typeof INSTALL;
 
 function git(
   cwd: string,
@@ -82,6 +101,7 @@ interface Outcome {
   repo: string;
   result: "committed" | "would commit" | "up to date" | "manual" | "skipped";
   detail: string;
+  kind?: Kind;
 }
 
 /** Commit the patched files onto `base` as BRANCH without touching the working tree or index. */
@@ -89,6 +109,7 @@ function commitPatched(
   repo: string,
   base: string,
   files: Record<string, string>,
+  kind: Kind,
 ): string {
   const indexFile = join(repo, ".git", "version-pr-ci.index");
   const env = { GIT_INDEX_FILE: indexFile };
@@ -101,8 +122,15 @@ function commitPatched(
       });
     }
     const tree = git(repo, ["write-tree"], { env });
-    const commit = git(repo, ["commit-tree", tree, "-p", base, "-m", MESSAGE]);
-    git(repo, ["update-ref", `refs/heads/${BRANCH}`, commit]);
+    const commit = git(repo, [
+      "commit-tree",
+      tree,
+      "-p",
+      base,
+      "-m",
+      kind.message,
+    ]);
+    git(repo, ["update-ref", `refs/heads/${kind.branch}`, commit]);
     return commit;
   } finally {
     spawnSync("rm", ["-f", indexFile], { timeout: TIMEOUTS.GIT_OP });
@@ -153,11 +181,14 @@ function processRepo(
   if (Object.keys(files).length === 0) {
     return { repo: name, result: "up to date", detail: `already on ${base}` };
   }
+  const upgrade = results.some(([, r]) => r.status === "patched" && r.upgrade);
+  const kind = upgrade ? UPGRADE : INSTALL;
+  const BRANCH = kind.branch;
   if (opts.dryRun) {
     return {
       repo: name,
       result: "would commit",
-      detail: Object.keys(files).join(", "),
+      detail: `${Object.keys(files).join(", ")}${upgrade ? " (upgrade)" : ""}`,
     };
   }
   const existing = git(
@@ -181,34 +212,73 @@ function processRepo(
       detail: `${BRANCH} is checked out`,
     };
   }
-  const commit = commitPatched(repo, base, files);
+  const commit = commitPatched(repo, base, files, kind);
   return {
     repo: name,
     result: "committed",
-    detail: `${commit.slice(0, 7)} on ${base}`,
+    detail: `${commit.slice(0, 7)} on ${base} (${BRANCH})`,
+    kind,
   };
 }
 
-function pushAndOpenPr(name: string): string {
+/**
+ * Push the branch and open its PR. With `force` (the branch was regenerated), push over the
+ * remote branch, leased on the commit it has, and update the PR that's open from it instead of
+ * opening another.
+ */
+function pushAndOpenPr(name: string, kind: Kind, force: boolean): string {
   const repo = join(ROOT, "repos", name);
-  git(repo, ["push", "-u", "origin", `${BRANCH}:${BRANCH}`]);
-  const base = defaultBranch(repo).replace(/^origin\//, "");
-  const res = spawnSync(
-    "gh",
-    [
+  const BRANCH = kind.branch;
+  const remote = git(repo, ["ls-remote", "origin", `refs/heads/${BRANCH}`], {
+    allowFail: true,
+  }).split("\t")[0];
+  const lease =
+    force && remote
+      ? [`--force-with-lease=refs/heads/${BRANCH}:${remote}`]
+      : [];
+  git(repo, ["push", "-u", ...lease, "origin", `${BRANCH}:${BRANCH}`]);
+  const gh = (args: string[]) =>
+    spawnSync("gh", args, { cwd: repo, encoding: "utf-8", timeout: 60_000 });
+  const open = gh([
+    "pr",
+    "list",
+    "--head",
+    BRANCH,
+    "--state",
+    "open",
+    "--json",
+    "url",
+    "--jq",
+    ".[0].url",
+  ]);
+  const existing = open.status === 0 ? open.stdout.trim() : "";
+  if (existing) {
+    const res = gh([
       "pr",
-      "create",
-      "--head",
-      BRANCH,
-      "--base",
-      base,
+      "edit",
+      existing,
       "--title",
-      MESSAGE,
+      kind.message,
       "--body",
-      PR_BODY,
-    ],
-    { cwd: repo, encoding: "utf-8", timeout: 60_000 },
-  );
+      kind.body,
+    ]);
+    if (res.status !== 0)
+      throw new Error(`gh pr edit failed for ${name}: ${res.stderr.trim()}`);
+    return `${existing} (updated)`;
+  }
+  const base = defaultBranch(repo).replace(/^origin\//, "");
+  const res = gh([
+    "pr",
+    "create",
+    "--head",
+    BRANCH,
+    "--base",
+    base,
+    "--title",
+    kind.message,
+    "--body",
+    kind.body,
+  ]);
   if (res.status !== 0)
     throw new Error(`gh pr create failed for ${name}: ${res.stderr.trim()}`);
   return res.stdout.trim();
@@ -243,11 +313,13 @@ function main() {
 
   if (push && !dryRun) {
     for (const o of outcomes.filter((x) => x.result === "committed")) {
-      console.log(`${o.repo}: ${pushAndOpenPr(o.repo)}`);
+      console.log(
+        `${o.repo}: ${pushAndOpenPr(o.repo, o.kind ?? INSTALL, Boolean(flags.force))}`,
+      );
     }
   } else if (outcomes.some((o) => o.result === "committed")) {
     console.log(
-      `\nLocal branches only. Review with \`git -C repos/<repo> show ${BRANCH}\`; --push pushes them and opens PRs.`,
+      `\nLocal branches only. Review with \`git -C repos/<repo> show <branch>\`; --push pushes them and opens PRs.`,
     );
   }
   if (outcomes.some((o) => o.result === "manual")) process.exitCode = 1;
