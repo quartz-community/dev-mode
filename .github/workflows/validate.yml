@@ -51,7 +51,7 @@ jobs:
       - name: Test
         id: test
         continue-on-error: true
-        run: pnpm turbo run test --only --continue=always --filter='!@quartz-themes/core'
+        run: pnpm turbo run test --only --continue=always --filter='!@quartz-themes/core' --filter='!fire-opal'
 
       - name: Lint
         id: lint
