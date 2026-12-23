@@ -101,7 +101,12 @@ export interface ConfigOverlay {
   enable?: string[];
   disable?: string[];
   only?: string[];
-  plugins?: Record<string, Partial<QuartzPluginEntry>>;
+  /**
+   * A map of plugin name -> patch (dev-mode's overlays), or a list of entries with `source` as
+   * Quartz's own `extends` reads it: each merged into the base entry of the same name, or added.
+   */
+  plugins?:
+    Record<string, Partial<QuartzPluginEntry>> | Partial<QuartzPluginEntry>[];
   layout?: Record<string, unknown>;
 }
 
@@ -191,6 +196,18 @@ export function applyOverlay(
   for (const name of overlay.disable ?? []) {
     requireKnown(name, "disable");
     findPluginEntry(next, name)!.enabled = false;
+  }
+  if (Array.isArray(overlay.plugins)) {
+    // Quartz's format (quartz/plugins/loader/config-extends.ts): a list, matched by name
+    for (const patch of overlay.plugins) {
+      if (patch?.source === undefined) {
+        throw new Error(`plugins: an entry without "source" cannot be merged`);
+      }
+      const entry = findPluginEntry(next, pluginNameFromSource(patch.source));
+      if (entry) Object.assign(entry, deepMerge(entry, patch));
+      else next.plugins.push({ ...patch } as QuartzPluginEntry);
+    }
+    return next;
   }
   for (const [name, patch] of Object.entries(overlay.plugins ?? {})) {
     const entry = findPluginEntry(next, name);
