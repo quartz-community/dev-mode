@@ -108,6 +108,29 @@ describe("applyOverlay", () => {
       applyOverlay(base(), { plugins: { extra: { enabled: true } } }),
     ).toThrow(/source/);
   });
+
+  it("merges a plugins list (Quartz's extends format) by plugin name", () => {
+    const next = applyOverlay(base(), {
+      plugins: [
+        {
+          source: "@quartz-community/graph",
+          options: { localGraph: { depth: 2 } },
+        },
+        { source: "github:quartz-community/explorer", enabled: false },
+        { source: "github:someone/extra", enabled: true },
+      ],
+    });
+    expect(next.plugins).toHaveLength(4);
+    expect(next.plugins[0]).toMatchObject({
+      enabled: true,
+      options: { localGraph: { depth: 2, zoom: true } },
+    });
+    expect(next.plugins[1]!.enabled).toBe(false);
+    expect(enabledPluginNames(next)).toEqual(["graph", "extra"]);
+    expect(() =>
+      applyOverlay(base(), { plugins: [{ enabled: true }] }),
+    ).toThrow(/source/);
+  });
 });
 
 describe("loadConfig", () => {
